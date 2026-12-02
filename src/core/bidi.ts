@@ -40,7 +40,9 @@ const INNER_PUNCT = ".,:;'′″!%";
 const SEPARATORS = ".,:;";
 const SPACES = " \t ";
 const START_MARKS = "√∑∏∫∂∆∇∞|";
-const END_MARKS = "!%′″'°∞|";
+/** Postfix marks a formula may end with: factorial, percent, primes, the
+ *  starred symbols of measure theory (m*, A*), degrees, norms. */
+const END_MARKS = "!%′″'°∞|*";
 const PLAIN_NUMBER = /^[0-9][0-9.,]*$/;
 
 const isAllowed = (ch: string) =>
@@ -89,6 +91,31 @@ function candidates(text: string): TextRange[] {
 	return out;
 }
 
+/** Split a candidate at every bracket without a partner inside it: such a
+ *  bracket belongs to the prose around it ("(שאלה 5 בתרגיל 1)" — the ")"
+ *  closes a Hebrew parenthetical), and inside an LTR run it would be drawn
+ *  on the wrong side. Any opener pairs with any closer, so half-open
+ *  intervals ("[0,1)") stay whole. */
+function splitUnmatched(text: string, { start, end }: TextRange): TextRange[] {
+	const unmatched: number[] = [];
+	const open: number[] = [];
+	for (let i = start; i < end; i++) {
+		const ch = text[i]!;
+		if (OPEN.includes(ch)) open.push(i);
+		else if (CLOSE.includes(ch) && open.pop() === undefined) unmatched.push(i);
+	}
+	unmatched.push(...open);
+	unmatched.sort((a, b) => a - b);
+	const out: TextRange[] = [];
+	let from = start;
+	for (const at of unmatched) {
+		out.push({ start: from, end: at });
+		from = at + 1;
+	}
+	out.push({ start: from, end });
+	return out;
+}
+
 /** The stretches of bare math in `text`, in order and non-overlapping, that
  *  must render left-to-right as one unit inside right-to-left prose. A
  *  stretch qualifies when it is made of Latin/Greek letters, digits,
@@ -97,7 +124,7 @@ function candidates(text: string): TextRange[] {
  *  plain number (which already renders correctly). */
 export function mathRuns(text: string): TextRange[] {
 	const runs: TextRange[] = [];
-	for (const candidate of candidates(text)) {
+	for (const candidate of candidates(text).flatMap((range) => splitUnmatched(text, range))) {
 		let { start, end } = candidate;
 		while (start < end && !validStart(text, start)) start++;
 		while (end > start && !validEnd(text[end - 1]!)) end--;
@@ -124,9 +151,17 @@ export function firstStrongDir(text: string, skip: readonly TextRange[] = mathRu
 		const ch = text[i]!;
 		if (ch === MATH_ATOM) continue;
 		if (RTL.test(ch)) return "rtl";
-		if (LETTER.test(ch)) return "ltr";
+		if (LETTER.test(ch) && !isLoneMathLetter(text, i)) return "ltr";
 	}
 	return null;
+}
+
+/** A Latin/Greek letter standing alone — "x", "J", "m*", "f'", "x1" — is a
+ *  math symbol, not a word, so it never decides a paragraph's direction
+ *  (owner, 2026-12-02: "x הוא חיובי" is Hebrew). English still opens with a
+ *  real word ("I think…", "a set…" go on to "think", "set"). */
+function isLoneMathLetter(text: string, i: number): boolean {
+	return MATH_LETTER.test(text[i]!) && !LETTER.test(text[i - 1] ?? "") && !LETTER.test(text[i + 1] ?? "");
 }
 
 const SOURCE_MATH = /\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|`[^`\n]*`/g;

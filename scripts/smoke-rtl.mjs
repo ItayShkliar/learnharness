@@ -31,6 +31,16 @@ const FIXTURE_CHAT = "chat_mv27rrra_feff23b6";
 const RTL_CHAT = "chat_smokertl_hebrewmath";
 
 const USER_TEXT = "נקבל 5 - 3 = 2 ולכן x^2 - 4 = 0";
+const BRACKETS_LINE = "ונוכיח אותו (משפט 2.3 בסיכום, עמ' 6–7). מהמונוטוניות (J מוכלת ב-[0,1]) מקבלים:";
+const STARRED_LINE = 'm* של כל קבוצה היא אינפימום. ניתן לקבוצה ה-n "מרווח טעות" של ε (שוב הטור).';
+/** What a right-to-left reader meets, right to left: the logical text with
+ *  each left-to-right stretch reversed (brackets are mirrored glyphs, so the
+ *  characters themselves stay put). Whitespace is ignored. */
+const READING = {
+	brackets: "ונוכיח אותו (משפט 3.2 בסיכום, עמ' 7–6). מהמונוטוניות (J מוכלת ב-]1,0[) מקבלים:",
+	starred: '*m של כל קבוצה היא אינפימום. ניתן לקבוצה ה-n "מרווח טעות" של ε (שוב הטור).',
+};
+
 const REPLY = [
 	"בוא נפתור את המשוואה $x^2 - 4 = 0$ צעד אחר צעד.",
 	"",
@@ -40,6 +50,12 @@ const REPLY = [
 	"- שני: 7 × 8 = 56",
 	"",
 	"Let's check in English: 5 - 3 = 2.",
+	"",
+	// Real lines the owner saw broken (2026-12-02): brackets that close a
+	// Hebrew aside after a number, and a paragraph opening with m*.
+	BRACKETS_LINE,
+	"",
+	STARRED_LINE.replace("*", "\\*"),
 ].join("\n");
 
 const results = [];
@@ -156,9 +172,11 @@ async function measure(page) {
 			return null;
 		};
 
+		/** The characters in right-to-left visual order (one line). */
+		const reading = (el) => glyphs(el).sort((a, b) => b.x - a.x).map((g) => g.ch).join("");
 		const reply = document.querySelector(".lh-source-passage");
 		const paragraphs = [...reply.querySelectorAll("p")];
-		const [intro, result, english] = paragraphs;
+		const [intro, result, english, brackets, starred] = paragraphs;
 		const introFormula = intro.querySelector(".katex-html");
 		const resultRuns = [...result.querySelectorAll(".lh-math-run")];
 		const bare = resultRuns.find((r) => r.textContent.includes("5 - 3 = 2"));
@@ -178,6 +196,8 @@ async function measure(page) {
 				joined: joined?.textContent, joinedOrdered: !!joined && increasing(glyphs(joined)),
 			},
 			items: items.map((li) => ({ dir: getComputedStyle(li).direction, ...edges(li), ordered: [...li.querySelectorAll(".lh-math-run, .katex-html")].every((n) => increasing(glyphs(n))) })),
+			brackets: { dir: brackets.getAttribute("dir"), reading: reading(brackets) },
+			starred: { dir: starred.getAttribute("dir"), reading: reading(starred) },
 			english: { dir: english.getAttribute("dir"), direction: getComputedStyle(english).direction, ...edges(english), runs: english.querySelectorAll(".lh-math-run").length, ordered: increasing(glyphs(english).filter((g) => /[0-9=-]/.test(g.ch))) },
 			user: {
 				unicodeBidi: getComputedStyle(userText).unicodeBidi, ...edges(userText),
@@ -216,6 +236,9 @@ async function main() {
 		// list-inside: the bullet itself sits at the right edge, so the text
 		// ends one marker-width (~22px) in from it — never out at the left.
 		record("Hebrew list items are RTL, right-aligned, math in order", m.items.length === 2 && m.items.every((li) => li.dir === "rtl" && li.rightGap < 40 && li.leftGap > 200 && li.ordered), m.items);
+		const flat = (text) => text.replace(/\s+/g, "");
+		record("brackets closing a Hebrew aside stay with the aside", m.brackets.dir === "rtl" && m.brackets.reading === flat(READING.brackets), m.brackets);
+		record("a paragraph opening with m* is Hebrew; its quotes stay with their words", m.starred.dir === "rtl" && m.starred.reading === flat(READING.starred), m.starred);
 		record("English paragraph unchanged: no dir, left-aligned, no runs, in order", m.english.dir === null && m.english.direction === "ltr" && m.english.leftGap < S && m.english.runs === 0 && m.english.ordered, m.english);
 		record("learner's Hebrew line takes its own direction and ends at the right edge", m.user.unicodeBidi === "plaintext" && m.user.rightGap < S && m.user.leftGap > 20, m.user);
 		record("learner's bare math runs stay in order and inside the sentence", m.user.runs.map((r) => r.text).join("|") === "5 - 3 = 2|x^2 - 4 = 0" && m.user.runs.every((r) => r.ordered) && m.user.runsLeftOfFirstWord, m.user.runs);

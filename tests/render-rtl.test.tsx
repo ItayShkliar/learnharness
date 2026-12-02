@@ -42,6 +42,12 @@ describe("right-to-left markdown", () => {
 		assert.deepEqual(runs(document), []);
 	});
 
+	it("reads a paragraph opening with a bare symbol as Hebrew (quotes stay with their words)", () => {
+		const document = md('m\\* של כל קבוצה היא אינפימום. ניתן לקבוצה ה-n "מרווח טעות" של ε חלקי 2 בחזקת n (שוב הטור ההנדסי), ונבחר:');
+		assert.equal(document.querySelector("p")!.getAttribute("dir"), "rtl");
+		assert.deepEqual(runs(document), ["m*"]);
+	});
+
 	it("joins a formula and the bare math beside it into one run", () => {
 		const document = md("$x$ = 2 הוא הפתרון");
 		const run = document.querySelector(".lh-math-run")!;

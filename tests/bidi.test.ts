@@ -24,6 +24,20 @@ describe("mathRuns", () => {
 		assert.deepEqual(runs("הנקודה (1, 2) על הישר"), ["(1, 2)"]);
 	});
 
+	it("never takes a bracket that belongs to the Hebrew around it", () => {
+		assert.deepEqual(runs("לקבוצות (שאלה 5 בתרגיל 1) ולמרחב"), []);
+		assert.deepEqual(runs("כאן האיחוד ידוע (מידה 1), ולכן"), []);
+		assert.deepEqual(runs("מהמונוטוניות (J מוכלת ב-[0,1]) מקבלים"), ["[0,1]"]);
+		assert.deepEqual(runs("(x+1 הוא"), ["x+1"]);
+		assert.deepEqual(runs("ברור כי היא ב-NP)"), []);
+	});
+
+	it("keeps balanced brackets, including half-open intervals", () => {
+		assert.deepEqual(runs("בקטע [0,1) כלומר"), ["[0,1)"]);
+		assert.deepEqual(runs("נחשב f(g(x)) עכשיו"), ["f(g(x))"]);
+		assert.deepEqual(runs("(הערה: f(x) = 2)"), ["f(x) = 2"]);
+	});
+
 	it("leaves sentence punctuation outside the run", () => {
 		assert.deepEqual(runs("ולכן x = 2."), ["x = 2"]);
 		assert.deepEqual(runs("קיבלנו x = 2, ולכן"), ["x = 2"]);
@@ -45,6 +59,11 @@ describe("mathRuns", () => {
 		assert.deepEqual(runs("בשנת 2026 למדנו"), []);
 		assert.deepEqual(runs("המספר 3.14 קרוב"), []);
 		assert.deepEqual(runs("The word שלום means hello"), []);
+	});
+
+	it("takes a starred symbol whole", () => {
+		assert.deepEqual(runs("m* של כל קבוצה"), ["m*"]);
+		assert.deepEqual(runs("המידה החיצונית m*(A) קטנה"), ["m*(A)"]);
 	});
 
 	it("takes percentages and factorials, which need their sign kept on the right side", () => {
@@ -77,8 +96,15 @@ describe("firstStrongDir", () => {
 		assert.equal(firstStrongDir("Let's check in English."), "ltr");
 	});
 
-	it("resolves a bare single letter as prose (the documented edge)", () => {
-		assert.equal(firstStrongDir("x הוא חיובי"), "ltr");
+	it("skips lone math letters, which are not words (owner, 2026-12-02)", () => {
+		assert.equal(firstStrongDir("x הוא חיובי"), "rtl");
+		assert.equal(firstStrongDir("J מוכלת ב-[0,1]"), "rtl");
+		assert.equal(firstStrongDir("m* של כל קבוצה היא אינפימום"), "rtl");
+		assert.equal(firstStrongDir("f' היא הנגזרת"), "rtl");
+		assert.equal(firstStrongDir("x1 הוא האיבר הראשון"), "rtl");
+		// English still starts with a real word.
+		assert.equal(firstStrongDir("I think שלום is a word"), "ltr");
+		assert.equal(firstStrongDir("a set A is open"), "ltr");
 	});
 
 	it("returns null when there is no prose letter", () => {
