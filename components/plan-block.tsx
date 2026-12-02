@@ -18,7 +18,7 @@ import {
 	type PlanLayout,
 } from "@/components/plan-layout";
 import type { PlanBlockData, PlanNodeStatus, PlanTree } from "@/src/core";
-import { derivedNodeStatus, derivePlanStatuses } from "@/src/core";
+import { derivedNodeStatus, derivePlanStatuses, sourceDir } from "@/src/core";
 import { Hint } from "@/components/ui/hint";
 import { useAppearance } from "@/components/settings/appearance";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
@@ -111,6 +111,8 @@ function browserLines(box: HTMLDivElement, title: string, maxWidth: number): str
 	// and Japanese have no spaces and break between characters by their own
 	// rules, so they keep the default.
 	box.style.wordBreak = HANGUL.test(title) ? "keep-all" : "normal";
+	// Measure in the direction the label is drawn in (below, <text direction>).
+	box.dir = sourceDir(title) ?? "";
 	box.textContent = title;
 	const text = box.firstChild;
 	if (!text) return [""];
@@ -448,6 +450,8 @@ export function PlanDiagram({
 				const status = statusOf(n.id);
 				const glow = n.id === glowId && !monochrome;
 				const lines = layout.lines.get(n.id) ?? [n.title];
+				// A Hebrew title keeps its punctuation and numbers in RTL order.
+				const direction = sourceDir(n.title) ?? undefined;
 				// The box hugs its measured, wrapped lines; text centers in it
 				// both ways — each line's middle sits on its own row's middle
 				// (dominant-baseline central), so no font-specific baseline
@@ -490,6 +494,7 @@ export function PlanDiagram({
 								x={w / 2}
 								y={y0 + i * layout.lineH}
 								textAnchor="middle"
+								direction={direction}
 								dominantBaseline="central"
 								className={monochrome ? MONO_TEXT : TEXT[status]}
 							>

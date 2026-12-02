@@ -232,7 +232,10 @@ body {
    the whole list right as a block. Unlayered CSS beats the utility
    layer; :where keeps specificity zero. */
 .lh-prose :where(ul, ol) {
-	padding-left: 1.5rem;
+	/* Logical, so a right-to-left list indents from the right
+	   (components/md-bidi.ts). Both sides set: streamdown's nested-list
+	   [li_&]:pl-6 is physical and would otherwise add a left indent too. */
+	padding-inline: 1.5rem 0;
 }
 
 /* Markdown headings render at the font's BLACK weight (owner ask,
@@ -434,6 +437,26 @@ body {
 	.pele-math .tml-left { text-align: -webkit-left; }
 }
 
+/* Right-to-left prose with math (owner, 2026-12-02; components/md-bidi.ts,
+ * src/core/bidi.ts). A formula, a code span and a run of bare math are
+ * always laid out left-to-right and isolated from the prose around them, so
+ * Hebrew paragraphs cannot reorder their pieces; isolates are also skipped
+ * when a paragraph finds its direction. */
+.katex,
+.katex-display,
+.lh-prose code,
+.lh-prose pre,
+.lh-math-run {
+	direction: ltr;
+	unicode-bidi: isolate;
+}
+/* Plain learner text and inputs: each line takes the direction of its own
+ * first strong letter, so a Hebrew line starts at the right edge. */
+.lh-bidi-plain {
+	unicode-bidi: plaintext;
+	text-align: start;
+}
+
 /* Display math: long equations scroll instead of overflowing the column. */
 .katex-display {
 	overflow-x: auto;
@@ -577,7 +600,12 @@ body {
    its row (owner ask, 2026-09-19) — border-collapse merges it with the row
    rules and the outer border, no doubled lines anywhere. */
 [data-streamdown="table"] :where(th, td):not(:first-child) {
-	border-left: 1px solid var(--border);
+	border-inline-start: 1px solid var(--border);
+}
+/* Cells align to their own start edge: streamdown's header cells pin
+   text-left, which would hold Hebrew headers on the wrong side. */
+[data-streamdown="table"] :where(th, td) {
+	text-align: start;
 }
 [data-streamdown="table-header"] {
 	background: transparent;

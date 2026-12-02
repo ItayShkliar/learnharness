@@ -38,6 +38,7 @@ import {
 import { mdComponents } from "@/components/md-blocks";
 import { repairMathForDisplay, transformMathDelimiters } from "@/src/core";
 import { rehypeGluePunctuation } from "@/components/md-nobreak";
+import { rehypeBidi } from "@/components/md-bidi";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
   from: LhViewMessage["role"];
@@ -372,9 +373,10 @@ export const streamdownRemend = { htmlTags: false };
 // blocked by the sanitize step; the app's image and SVG cards don't render
 // through markdown. Links are unchanged.
 //
-// Punctuation glue (components/md-nobreak.ts) runs last in this list:
-// after sanitize/harden (its class survives) and before rehype-katex, which
-// Streamdown appends after the list.
+// Punctuation glue (components/md-nobreak.ts) runs after sanitize/harden (its
+// class survives) and before rehype-katex, which Streamdown appends after the
+// list. Right-to-left direction and bare-math isolation (components/md-bidi.ts)
+// follow it: they treat the glued groups as formula atoms.
 const [hardenPlugin, hardenOptions] = defaultRehypePlugins.harden as [unknown, Record<string, unknown>];
 export const streamdownRehypePlugins = [
   ...Object.values({
@@ -382,6 +384,7 @@ export const streamdownRehypePlugins = [
     harden: [hardenPlugin, { ...hardenOptions, allowedImagePrefixes: [] }],
   }),
   rehypeGluePunctuation,
+  rehypeBidi,
 ] as NonNullable<StreamdownProps["rehypePlugins"]>;
 
 export const MessageResponse = memo(

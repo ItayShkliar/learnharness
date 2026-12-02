@@ -47,7 +47,7 @@ type Controller = {
 /** The field's own box classes (the question card's layout stand-in
  *  rebuilds an empty field from them). */
 export function pathInputClassName(singleLine: boolean): string {
-	return cn("block w-full min-w-0 outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]", singleLine ? "whitespace-pre break-normal overflow-x-auto overflow-y-hidden" : "whitespace-pre-wrap break-words overflow-y-auto");
+	return cn("lh-bidi-plain block w-full min-w-0 outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]", singleLine ? "whitespace-pre break-normal overflow-x-auto overflow-y-hidden" : "whitespace-pre-wrap break-words overflow-y-auto");
 }
 
 export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(function PathInput({

@@ -10,7 +10,7 @@ import {
 	FileVideo,
 	Folder,
 } from "lucide-react";
-import { filePathLabel, isDirectoryReference, parseComposerTokens } from "@/src/core";
+import { filePathLabel, hasRtl, isDirectoryReference, mathRuns, parseComposerTokens } from "@/src/core";
 import { CitationChip } from "./citation-chip";
 
 function fileIcon(label: string) {
@@ -50,15 +50,34 @@ export function FilePathChip({ path, contentEditable, className }: FilePathChipP
 	);
 }
 
+/** Bare math inside right-to-left learner text ("נקבל 5 - 3 = 2") renders
+ *  as left-to-right isolates so its pieces keep their order (owner,
+ *  2026-12-02; src/core/bidi.ts). The text itself is unchanged. */
+function IsolatedMath({ text }: { text: string }) {
+	const runs = mathRuns(text);
+	if (runs.length === 0) return text;
+	const out: React.ReactNode[] = [];
+	let at = 0;
+	for (const { start, end } of runs) {
+		if (start > at) out.push(text.slice(at, start));
+		out.push(<span key={start} dir="ltr" className="lh-math-run">{text.slice(start, end)}</span>);
+		at = end;
+	}
+	if (at < text.length) out.push(text.slice(at));
+	return out;
+}
+
 /** Ordinary learner text stays ordinary text; only quoted paths and tutor
  *  citations become chips. */
 export function PathText({ text }: { text: string }) {
+	const rtl = hasRtl(text);
 	return (
 		<>
 			{parseComposerTokens(text).map((part) => (
 				<Fragment key={part.start}>
 					{part.kind === "path" ? <FilePathChip path={part.path} />
 						: part.kind === "citation" ? <CitationChip citation={part.citation} variant="transcript" />
+						: rtl ? <IsolatedMath text={part.text} />
 						: part.text}
 				</Fragment>
 			))}

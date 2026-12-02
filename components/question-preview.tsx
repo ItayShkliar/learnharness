@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { Streamdown, type ExtraProps, type PluginConfig } from "streamdown";
+import { defaultRehypePlugins, Streamdown, type ExtraProps, type PluginConfig, type StreamdownProps } from "streamdown";
 import { streamdownPlugins } from "@/components/ai-elements/message";
 import { MarkdownStrong } from "@/components/md-blocks";
+import { rehypeBidi } from "@/components/md-bidi";
 import { repairMathForDisplay, transformMathDelimiters } from "@/src/core";
 
 // Transform the renderer's parsed Markdown, not a whitespace-flattened source:
@@ -85,8 +86,12 @@ function remarkQuestionPreviewPrefix({ cutBeforeMath }: { cutBeforeMath: number 
 	};
 }
 
+// Streamdown's defaults plus right-to-left direction and bare-math isolation.
+const previewRehypePlugins = [...Object.values(defaultRehypePlugins), rehypeBidi] as NonNullable<StreamdownProps["rehypePlugins"]>;
+
 const previewComponents = {
-	p: ({ children, title }: ComponentProps<"p"> & ExtraProps) => <span data-preview-cut={title === cutMarker}>{children}</span>,
+	// dir: right-to-left teasers keep their order (components/md-bidi.ts).
+	p: ({ children, title, dir }: ComponentProps<"p"> & ExtraProps) => <span dir={dir} data-preview-cut={title === cutMarker}>{children}</span>,
 	span: ({ children, title, node: _node, ...props }: ComponentProps<"span"> & ExtraProps) => title === linkLabelMarker
 		? <span className="text-primary underline underline-offset-4">{children}</span>
 		: <span title={title} {...props}>{children}</span>,
@@ -175,6 +180,7 @@ function MeasuredQuestionPreview({ source }: { source: string }) {
 					mode="static"
 					plugins={previewPlugins}
 					components={previewComponents}
+					rehypePlugins={previewRehypePlugins}
 					controls={false}
 					skipHtml
 					className="lh-prose w-max min-w-0 max-w-full shrink overflow-hidden whitespace-nowrap text-[length:inherit]! leading-[inherit]! [&_.katex]:inline-block [&_.katex]:max-w-full [&_.katex]:overflow-hidden [&_.katex]:align-middle [&_.katex]:leading-[0]!"
